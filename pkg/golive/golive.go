@@ -12,6 +12,7 @@ import (
 
 const (
 	DEFAULT_GOLIVE_URL = "https://golive.apwide.net/api"
+	USER_AGENT         = "Golive K8s Agent"
 )
 
 type GoliveConfig struct {
@@ -45,6 +46,11 @@ func (s *securityProvider) Intercept(_ context.Context, req *http.Request) error
 	return nil
 }
 
+func setUserAgent(_ context.Context, req *http.Request) error {
+	req.Header.Set("User-Agent", USER_AGENT)
+	return nil
+}
+
 func Golive(ctx context.Context, config GoliveConfig) (*ClientWithResponses, error) {
 	url := DEFAULT_GOLIVE_URL
 	if config.Url != "" {
@@ -53,9 +59,9 @@ func Golive(ctx context.Context, config GoliveConfig) (*ClientWithResponses, err
 	klog.FromContext(ctx).V(2).Info(fmt.Sprintf("Golive URL is '%s'", url))
 	provider := newSecurityProvider(ctx, config)
 	if provider.authorizationHeader != "" {
-		return NewClientWithResponses(url, WithRequestEditorFn(provider.Intercept))
+		return NewClientWithResponses(url, WithRequestEditorFn(setUserAgent), WithRequestEditorFn(provider.Intercept))
 	}
-	client, err := NewClientWithResponses(url)
+	client, err := NewClientWithResponses(url, WithRequestEditorFn(setUserAgent))
 	if err != nil {
 		return nil, err
 	}
